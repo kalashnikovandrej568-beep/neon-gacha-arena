@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Gacha Arena</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0a1a;
+            overflow: hidden;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            color: #fff;
+            cursor: crosshair;
+        }
+        canvas { display: block; }
+
+        /* UI Overlay */
+        #ui-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            pointer-events: none;
+            width: 100%; height: 100%;
+            z-index: 10;
+        }
+        #ui-overlay > * { pointer-events: auto; }
+
+        /* HUD */
+        #hud {
+            position: fixed;
+            top: 10px; left: 10px;
+            z-index: 11;
+            pointer-events: none;
+        }
+        .hud-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 14px;
+            text-shadow: 0 0 8px rgba(0,0,0,0.8);
+        }
+        .hud-bar .bar-bg {
+            width: 180px; height: 16px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 8px;
+            margin-left: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        .hud-bar .bar-fill {
+            height: 100%;
+            border-radius: 8px;
+            transition: width 0.2s;
+        }
+        #hp-fill { background: linear-gradient(90deg, #ff3366, #ff6699); }
+        #energy-fill { background: linear-gradient(90deg, #00ccff, #66eeff); }
+        #wave-display {
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 22px;
+            font-weight: bold;
+            text-shadow: 0 0 20px #00ffcc, 0 0 40px #00ffcc;
+            color: #00ffcc;
+            z-index: 11;
+            pointer-events: none;
+        }
+        #crystals-display {
+            position: fixed;
+            top: 10px; right: 10px;
+            font-size: 18px;
+            color: #cc88ff;
+            text-shadow: 0 0 15px #cc88ff;
+            z-index: 11;
+            pointer-events: none;
+        }
+        #kills-display {
+            position: fixed;
+            top: 36px; right: 10px;
+            font-size: 14px;
+            color: #ffcc44;
+            text-shadow: 0 0 10px #ffcc44;
+            z-index: 11;
+            pointer-events: none;
+        }
+
+        /* Ability cooldown */
+        #ability-hint {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 11;
+            pointer-events: none;
+            display: flex;
+            gap: 12px;
+        }
+        .ability-slot {
+            width: 56px; height: 56px;
+            background: rgba(0,0,0,0.7);
+            border: 2px solid #555;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            font-size: 11px;
+            color: #aaa;
+            position: relative;
+        }
+        .ability-slot.ready { border-color: #00ffcc; box-shadow: 0 0 12px #00ffcc55; }
+        .ability-slot .key { font-size: 16px; font-weight: bold; color: #fff; }
+        .ability-slot .cd-overlay {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            background: rgba(0,0,0,0.7);
+            border-radius: 0 0 8px 8px;
+            text-align: center;
+            font-size: 13px;
+            color: #ff6666;
+        }
+
+        /* Gacha Menu */
+        #gacha-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        #gacha-overlay.active { display: flex; }
+        #gacha-panel {
+            background: linear-gradient(135deg, #1a1a3a, #0d0d2a);
+            border: 2px solid #6644cc;
+            border-radius: 16px;
+            padding: 30px 40px;
+            max-width: 700px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(102,68,204,0.3);
+        }
+        #gacha-panel h2 {
+            font-size: 28px;
+            color: #cc88ff;
+            margin-bottom: 6px;
+            text-shadow: 0 0 20px #cc88ff;
+        }
+        #gacha-panel .sub { color: #888; font-size: 13px; margin-bottom: 20px; }
+        .banner-tabs {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .banner-tab {
+            padding: 8px 18px;
+            border-radius: 20px;
+            border: 1px solid #444;
+            background: rgba(255,255,255,0.05);
+            color: #aaa;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .banner-tab:hover { border-color: #cc88ff; color: #fff; }
+        .banner-tab.active { border-color: #cc88ff; color: #cc88ff; background: rgba(204,136,255,0.15); }
+        .gacha-rates {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 20px;
+            font-size: 12px;
+        }
+        .rate { color: #888; }
+        .rate .rarity-common { color: #aaaaaa; }
+        .rate .rarity-rare { color: #4488ff; }
+        .rate .rarity-epic { color: #cc44ff; }
+        .rate .rarity-legendary { color: #ffaa00; }
+        .pull-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .pull-btn {
+            padding: 12px 28px;
+            border-radius: 12px;
+            border: none;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .pull-btn:hover { transform: scale(1.05); }
+        .pull-btn:active { transform: scale(0.97); }
+        .pull-1 {
+            background: linear-gradient(135deg, #6644cc, #4422aa);
+            color: #fff;
+        }
+        .pull-10 {
+            background: linear-gradient(135deg, #ff8800, #cc6600);
+            color: #fff;
+        }
+        .pull-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        .close-gacha {
+            background: none;
+            border: 1px solid #666;
+            color: #999;
+            padding: 8px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .close-gacha:hover { border-color: #fff; color: #fff; }
+
+        /* Gacha Result */
+        #gacha-result {
+            display: none;
+            margin-top: 16px;
+        }
+        #gacha-result.active { display: block; }
+        .result-cards {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .result-card {
+            width: 100px;
+            padding: 12px 8px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 12px;
+            animation: cardReveal 0.5s ease-out;
+            border: 2px solid;
+        }
+        .result-card.common { background: rgba(170,170,170,0.1); border-color: #666; color: #aaa; }
+        .result-card.rare { background: rgba(68,136,255,0.1); border-color: #4488ff; color: #4488ff; }
+        .result-card.epic { background: rgba(204,68,255,0.1); border-color: #cc44ff; color: #cc44ff; }
+        .result-card.legendary { background: rgba(255,170,0,0.15); border-color: #ffaa00; color: #ffaa00; box-shadow: 0 0 20px rgba(255,170,0,0.3); }
+        .result-card .item-icon { font-size: 28px; margin-bottom: 6px; }
+        .result-card .item-name { font-weight: bold; margin-bottom: 3px; }
+        .result-card .item-type { font-size: 10px; opacity: 0.7; }
+        .result-card .dupe-tag { font-size: 10px; color: #ffcc44; margin-top: 4px; }
+        @keyframes cardReveal {
+            from { transform: scale(0.3) rotateY(180deg); opacity: 0; }
+            to { transform: scale(1) rotateY(0); opacity: 1; }
+        }
+
+        /* Inventory */
+        #inventory-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 11;
+            padding: 10px 18px;
+            background: rgba(0,0,0,0.7);
+            border: 1px solid #6644cc;
+            color: #cc88ff;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        #inventory-btn:hover { background: rgba(102,68,204,0.2); }
+        #inventory-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        #inventory-overlay.active { display: flex; }
+        #inventory-panel {
+            background: linear-gradient(135deg, #1a1a3a, #0d0d2a);
+            border: 2px solid #4488ff;
+            border-radius: 16px;
+            padding: 24px 30px;
+            max-width: 800px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .inv-section { margin-bottom: 20px; }
+        .inv-section h3 { color: #66eeff; margin-bottom: 10px; font-size: 16px; }
+        .inv-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .inv-item {
+            width: 80px;
+            padding: 10px 6px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 11px;
+            cursor: pointer;
+            border: 2px solid;
+            transition: all 0.2s;
+        }
+        .inv-item:hover { transform: scale(1.08); }
+        .inv-item.equipped { box-shadow: 0 0 12px rgba(0,255,204,0.5); }
+        .inv-item .ii-icon { font-size: 24px; }
+        .inv-item .ii-name { font-weight: bold; margin-top: 3px; }
+        .inv-item .ii-stars { color: #ffaa00; font-size: 10px; }
+
+        /* Start Screen */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: radial-gradient(ellipse at center, #1a0a3a 0%, #0a0a1a 70%);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        #start-screen h1 {
+            font-size: 52px;
+            color: #cc88ff;
+            text-shadow: 0 0 40px #cc88ff, 0 0 80px #6644cc;
+            margin-bottom: 10px;
+            letter-spacing: 4px;
+        }
+        #start-screen .tagline {
+            color: #888;
+            font-size: 16px;
+            margin-bottom: 40px;
+        }
+        .start-btn {
+            padding: 16px 48px;
+            font-size: 20px;
+            font-weight: bold;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #cc44ff, #6644cc);
+            color: #fff;
+            box-shadow: 0 0 30px rgba(204,68,255,0.4);
+            transition: all 0.3s;
+            margin-bottom: 16px;
+        }
+        .start-btn:hover { transform: scale(1.05); box-shadow: 0 0 50px rgba(204,68,255,0.6); }
+        .controls-hint {
+            color: #666;
+            font-size: 13px;
+            margin-top: 30px;
+            text-align: center;
+            line-height: 1.8;
+        }
+        .controls-hint kbd {
+            background: rgba(255,255,255,0.1);
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid #444;
+            font-family: monospace;
+        }
+
+        /* Death Screen */
+        #death-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        #death-screen.active { display: flex; }
+        #death-screen h2 {
+            font-size: 42px;
+            color: #ff3366;
+            text-shadow: 0 0 30px #ff3366;
+            margin-bottom: 16px;
+        }
+        .death-stats {
+            color: #aaa;
+            font-size: 16px;
+            margin-bottom: 30px;
+            text-align: center;
+            line-height: 2;
+        }
+        .death-stats span { color: #ffcc44; font-weight: bold; }
+
+        /* Wave Banner */
+        #wave-banner {
+            position: fixed;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: #00ffcc;
+            text-shadow: 0 0 40px #00ffcc, 0 0 80px #00ffcc;
+            z-index: 50;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #wave-banner.show { opacity: 1; }
+        #wave-banner.boss { color: #ff3366; text-shadow: 0 0 40px #ff3366, 0 0 80px #ff3366; }
+
+        /* Gacha open button */
+        #gacha-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 140px;
+            z-index: 11;
+            padding: 10px 18px;
+            background: rgba(0,0,0,0.7);
+            border: 1px solid #ff8800;
+            color: #ffaa44;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        #gacha-btn:hover { background: rgba(255,136,0,0.15); }
+
+        /* Damage Numbers */
+        .dmg-number {
+            position: fixed;
+            pointer-events: none;
+            font-weight: bold;
+            font-size: 16px;
+            z-index: 20;
+            animation: dmgFloat 0.8s ease-out forwards;
+        }
+        @keyframes dmgFloat {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-40px); }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); }
+        ::-webkit-scrollbar-thumb { background: #6644cc; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <canvas id="game"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div class="hud-bar">
+            <span id="char-name">Blade</span>
+            <div class="bar-bg"><div class="bar-fill" id="hp-fill" style="width:100%"></div></div>
+            <span id="hp-text" style="margin-left:6px;font-size:12px;">100/100</span>
+        </div>
+        <div class="hud-bar">
+            <span>⚡</span>
+            <div class="bar-bg"><div class="bar-fill" id="energy-fill" style="width:100%"></div></div>
+            <span id="energy-text" style="margin-left:6px;font-size:12px;">100/100</span>
+        </div>
+    </div>
+    <div id="wave-display">Волна 1</div>
+    <div id="crystals-display">💎 0</div>
+    <div id="kills-display">☠ 0</div>
+
+    <!-- Ability Hints -->
+    <div id="ability-hint">
+        <div class="ability-slot" id="slot-attack">
+            <div class="key">ЛКМ</div>
+            <div>Атака</div>
+        </div>
+        <div class="ability-slot" id="slot-q">
+            <div class="key">Q</div>
+            <div>Навык</div>
+        </div>
+        <div class="ability-slot" id="slot-e">
+            <div class="key">E</div>
+            <div>Ульта</div>
+        </div>
+        <div class="ability-slot" id="slot-dash">
+            <div class="key">Shift</div>
+            <div>Рывок</div>
+        </div>
+    </div>
+
+    <!-- Wave Banner -->
+    <div id="wave-banner"></div>
+
+    <!-- Buttons -->
+    <button id="gacha-btn" style="display:none;">🎰 Гача</button>
+    <button id="inventory-btn" style="display:none;">📦 Инвентарь</button>
+
+    <!-- Start Screen -->
+    <div id="start-screen">
+        <h1>NEON GACHA ARENA</h1>
+        <p class="tagline">Бесконечная арена • Гача • Рогалик</p>
+        <button class="start-btn" id="start-btn">▶ НАЧАТЬ</button>
+        <div class="controls-hint">
+            <kbd>WASD</kbd> — движение &nbsp; <kbd>ЛКМ</kbd> — атака &nbsp; <kbd>Q</kbd> — навык &nbsp; <kbd>E</kbd> — ульта<br>
+            <kbd>Shift</kbd> — рывок &nbsp; <kbd>G</kbd> — гача &nbsp; <kbd>I</kbd> — инвентарь
+        </div>
+    </div>
+
+    <!-- Death Screen -->
+    <div id="death-screen">
+        <h2>ВЫ ПАЛИ</h2>
+        <div class="death-stats">
+            Дошли до волны: <span id="death-wave">1</span><br>
+            Убито врагов: <span id="death-kills">0</span><br>
+            Заработано кристаллов: <span id="death-crystals">0</span>
+        </div>
+        <button class="start-btn" id="retry-btn">🔄 ЗАНОВО</button>
+    </div>
+
+    <!-- Gacha Overlay -->
+    <div id="gacha-overlay">
+        <div id="gacha-panel">
+            <h2>🎰 ГАЧА</h2>
+            <p class="sub">Крутите баннер, чтобы получить персонажей, оружие и способности!</p>
+            <div class="banner-tabs">
+                <div class="banner-tab active" data-banner="characters">🧑 Персонажи</div>
+                <div class="banner-tab" data-banner="weapons">⚔️ Оружие</div>
+                <div class="banner-tab" data-banner="abilities">✨ Способности</div>
+            </div>
+            <div class="gacha-rates">
+                <div class="rate"><span class="rarity-common">● Обычный 55%</span></div>
+                <div class="rate"><span class="rarity-rare">● Редкий 28%</span></div>
+                <div class="rate"><span class="rarity-epic">● Эпик 13%</span></div>
+                <div class="rate"><span class="rarity-legendary">● Легенда 4%</span></div>
+            </div>
+            <div id="crystals-in-gacha" style="color:#cc88ff;margin-bottom:14px;">💎 0</div>
+            <div class="pull-buttons">
+                <button class="pull-btn pull-1" id="pull1-btn">1x Крутка — 50💎</button>
+                <button class="pull-btn pull-10" id="pull10-btn">10x Крутка — 450💎</button>
+            </div>
+            <div id="gacha-result">
+                <div class="result-cards" id="result-cards"></div>
+            </div>
+            <button class="close-gacha" id="close-gacha">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Inventory Overlay -->
+    <div id="inventory-overlay">
+        <div id="inventory-panel">
+            <h2 style="color:#66eeff;margin-bottom:20px;">📦 Инвентарь</h2>
+            <div class="inv-section">
+                <h3>🧑 Персонажи</h3>
+                <div class="inv-grid" id="inv-characters"></div>
+            </div>
+            <div class="inv-section">
+                <h3>⚔️ Оружие</h3>
+                <div class="inv-grid" id="inv-weapons"></div>
+            </div>
+            <div class="inv-section">
+                <h3>✨ Способности</h3>
+                <div class="inv-grid" id="inv-abilities"></div>
+            </div>
+            <button class="close-gacha" id="close-inv" style="margin-top:20px;">Закрыть</button>
+        </div>
+    </div>
+
+    <script>
+    // ===================== GAME ENGINE =====================
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ===================== GACHA DATA =====================
+    const CHARACTERS = [
+        { id:'blade', name:'Blade', icon:'⚔️', rarity:'common', color:'#aaaaaa', hp:100, speed:3.5, atkMul:1.0, desc:'Мечник', qName:'Рассечение', eName:'Шторм клинков', qCD:4, eCD:15 },
+        { id:'spark', name:'Spark', icon:'⚡', rarity:'common', color:'#aaaaaa', hp:80, speed:4.0, atkMul:0.8, desc:'Молния', qName:'Разряд', eName:'Цепь молний', qCD:3, eCD:12 },
+        { id:'frost', name:'Frost', icon:'❄️', rarity:'rare', color:'#4488ff', hp:90, speed:3.2, atkMul:1.1, desc:'Маг льда', qName:'Ледяной шип', eName:'Метель', qCD:5, eCD:14 },
+        { id:'blaze', name:'Blaze', icon:'🔥', rarity:'rare', color:'#4488ff', hp:110, speed:3.0, atkMul:1.2, desc:'Пироман', qName:'Огненный шар', eName:'Инферно', qCD:5, eCD:16 },
+        { id:'shadow', name:'Shadow', icon:'🌑', rarity:'rare', color:'#4488ff', hp:75, speed:4.5, atkMul:1.3, desc:'Ассасин', qName:'Теневой удар', eName:'Затмение', qCD:3, eCD:13 },
+        { id:'titan', name:'Titan', icon:'🛡️', rarity:'epic', color:'#cc44ff', hp:180, speed:2.5, atkMul:0.9, desc:'Танк', qName:'Удар щита', eName:'Несокрушимость', qCD:6, eCD:18 },
+        { id:'viper', name:'Viper', icon:'🐍', rarity:'epic', color:'#cc44ff', hp:85, speed:4.2, atkMul:1.4, desc:'Отравитель', qName:'Ядовитый плевок', eName:'Чума', qCD:4, eCD:14 },
+        { id:'nova', name:'Nova', icon:'💫', rarity:'epic', color:'#cc44ff', hp:95, speed:3.8, atkMul:1.3, desc:'Звёздный маг', qName:'Звёздный луч', eName:'Сверхновая', qCD:4, eCD:15 },
+        { id:'chronos', name:'Chronos', icon:'⏳', rarity:'legendary', color:'#ffaa00', hp:100, speed:4.0, atkMul:1.5, desc:'Повелитель времени', qName:'Замедление', eName:'Остановка', qCD:5, eCD:20 },
+        { id:'void', name:'Void', icon:'🕳️', rarity:'legendary', color:'#ffaa00', hp:120, speed:3.8, atkMul:1.6, desc:'Маг пустоты', qName:'Разлом', eName:'Чёрная дыра', qCD:5, eCD:18 },
+    ];
+
+    const WEAPONS = [
+        { id:'iron_sword', name:'Железный меч', icon:'🗡️', rarity:'common', color:'#aaaaaa', dmg:10, range:50, speed:1.0, type:'melee' },
+        { id:'wooden_bow', name:'Деревянный лук', icon:'🏹', rarity:'common', color:'#aaaaaa', dmg:8, range:250, speed:0.8, type:'ranged', projSpeed:8 },
+        { id:'fire_staff', name:'Посох огня', icon:'🔥', rarity:'rare', color:'#4488ff', dmg:14, range:200, speed:0.7, type:'ranged', projSpeed:6, projSize:8 },
+        { id:'katana', name:'Катана', icon:'⚔️', rarity:'rare', color:'#4488ff', dmg:16, range:55, speed:1.3, type:'melee' },
+        { id:'crossbow', name:'Арбалет', icon:'🎯', rarity:'rare', color:'#4488ff', dmg:20, range:300, speed:0.5, type:'ranged', projSpeed:12 },
+        { id:'scythe', name:'Коса Смерти', icon:'⚰️', rarity:'epic', color:'#cc44ff', dmg:22, range:65, speed:0.9, type:'melee' },
+        { id:'plasma_gun', name:'Плазмаган', icon:'🔫', rarity:'epic', color:'#cc44ff', dmg:18, range:350, speed:1.1, type:'ranged', projSpeed:10, projSize:6 },
+        { id:'void_blade', name:'Клинок пустоты', icon:'🌀', rarity:'legendary', color:'#ffaa00', dmg:30, range:60, speed:1.2, type:'melee' },
+        { id:'star_cannon', name:'Звёздная пушка', icon:'🌟', rarity:'legendary', color:'#ffaa00', dmg:25, range:400, speed:0.9, type:'ranged', projSpeed:9, projSize:10 },
+    ];
+
+    const ABILITIES_POOL = [
+        { id:'heal', name:'Исцеление', icon:'💚', rarity:'common', color:'#aaaaaa', desc:'Восстанавливает 20% HP', type:'passive_heal', value:0.2 },
+        { id:'speed_boost', name:'Ускорение', icon:'💨', rarity:'common', color:'#aaaaaa', desc:'+15% к скорости', type:'speed', value:0.15 },
+        { id:'crit_chance', name:'Критический шанс', icon:'💥', rarity:'rare', color:'#4488ff', desc:'+10% крит', type:'crit', value:0.10 },
+        { id:'life_steal', name:'Вампиризм', icon:'🩸', rarity:'rare', color:'#4488ff', desc:'5% урона в HP', type:'lifesteal', value:0.05 },
+        { id:'thorns', name:'Шипы', icon:'🌵', rarity:'rare', color:'#4488ff', desc:'Отражает 15% урона', type:'thorns', value:0.15 },
+        { id:'double_crystals', name:'Удача', icon:'🍀', rarity:'epic', color:'#cc44ff', desc:'x2 кристаллы', type:'luck', value:2 },
+        { id:'shield', name:'Авто-щит', icon:'🛡️', rarity:'epic', color:'#cc44ff', desc:'Щит раз в 30с', type:'shield', value:30 },
+        { id:'berserker', name:'Берсерк', icon:'😡', rarity:'legendary', color:'#ffaa00', desc:'+50% урон при <30% HP', type:'berserker', value:0.5 },
+    ];
+
+    function getPool(banner) {
+        if (banner === 'characters') return CHARACTERS;
+        if (banner === 'weapons') return WEAPONS;
+        return ABILITIES_POOL;
+    }
+
+    const RARITY_ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 };
+    const RARITY_WEIGHTS = { common: 55, rare: 28, epic: 13, legendary: 4 };
+
+    function rollRarity(pity) {
+        // Pity: every 50 pulls guarantee epic, every 90 guarantee legendary
+        if (pity.legendary >= 89) return 'legendary';
+        if (pity.epic >= 49) return 'epic';
+        // Soft pity: increase rates
+        let lBonus = Math.max(0, pity.legendary - 70) * 2;
+        let eBonus = Math.max(0, pity.epic - 35) * 1.5;
+        let r = Math.random() * 100;
+        if (r < RARITY_WEIGHTS.legendary + lBonus) return 'legendary';
+        if (r < RARITY_WEIGHTS.legendary + lBonus + RARITY_WEIGHTS.epic + eBonus) return 'epic';
+        if (r < RARITY_WEIGHTS.legendary + lBonus + RARITY_WEIGHTS.epic + eBonus + RARITY_WEIGHTS.rare) return 'rare';
+        return 'common';
+    }
+
+    // ===================== GAME STATE =====================
+    let state = {
+        running: false,
+        paused: false,
+        wave: 1,
+        waveTimer: 0,
+        waveEnemiesLeft: 0,
+        waveCooldown: 0,
+        betweenWaves: false,
+        crystals: 100,
+        totalCrystals: 0,
+        kills: 0,
+        pity: { epic: 0, legendary: 0 },
+        // Collections
+        ownedCharacters: ['blade'],
+        ownedWeapons: ['iron_sword'],
+        ownedAbilities: [],
+        dupes: {}, // id -> count for star upgrades
+        // Equipped
+        equippedChar: 'blade',
+        equippedWeapon: 'iron_sword',
+        equippedAbility: null,
+        // Player
+        player: null,
+        enemies: [],
+        projectiles: [],
+        particles: [],
+        pickups: [],
+        damageNumbers: [],
+        // Camera
+        camX: 0, camY: 0,
+        // Arena
+        arenaSize: 1500,
+        // Input
+        keys: {},
+        mouse: { x: 0, y: 0, down: false },
+        // Cooldowns
+        attackCD: 0,
+        qCD: 0,
+        eCD: 0,
+        dashCD: 0,
+        dashTimer: 0,
+        dashDx: 0, dashDy: 0,
+        // Shield ability
+        shieldActive: false,
+        shieldTimer: 0,
+        shieldCooldownTimer: 0,
+    };
+
+    function getCharData(id) { return CHARACTERS.find(c => c.id === id) || CHARACTERS[0]; }
+    function getWeaponData(id) { return WEAPONS.find(w => w.id === id) || WEAPONS[0]; }
+    function getAbilityData(id) { return ABILITIES_POOL.find(a => a.id === id) || null; }
+
+    function getStars(id) { return Math.min(5, 1 + (state.dupes[id] || 0)); }
+    function starsText(n) { return '★'.repeat(n) + '☆'.repeat(5 - n); }
+    function starMultiplier(id) { return 1 + (getStars(id) - 1) * 0.1; }
+
+    function createPlayer() {
+        const ch = getCharData(state.equippedChar);
+        const stars = starMultiplier(state.equippedChar);
+        const abilMods = getActiveAbilityMods();
+        const maxHp = Math.floor(ch.hp * stars * (1 + (abilMods.hpBonus || 0)));
+        const spd = ch.speed * (1 + (abilMods.speedBonus || 0));
+        return {
+            x: 0, y: 0,
+            hp: maxHp,
+            maxHp: maxHp,
+            speed: spd,
+            atkMul: ch.atkMul * stars,
+            energy: 100,
+            maxEnergy: 100,
+            radius: 16,
+            invincible: 0,
+            charData: ch,
+        };
+    }
+
+    function getActiveAbilityMods() {
+        const mods = { hpBonus: 0, speedBonus: 0, critChance: 0, lifesteal: 0, thorns: 0, luckMul: 1, berserker: 0 };
+        if (!state.equippedAbility) return mods;
+        const ab = getAbilityData(state.equippedAbility);
+        if (!ab) return mods;
+        const stars = starMultiplier(state.equippedAbility);
+        if (ab.type === 'speed') mods.speedBonus = ab.value * stars;
+        if (ab.type === 'crit') mods.critChance = ab.value * stars;
+        if (ab.type === 'lifesteal') mods.lifesteal = ab.value * stars;
+        if (ab.type === 'thorns') mods.thorns = ab.value * stars;
+        if (ab.type === 'luck') mods.luckMul = ab.value;
+        if (ab.type === 'berserker') mods.berserker = ab.value * stars;
+        return mods;
+    }
+
+    // ===================== ENEMY DEFINITIONS =====================
+    const ENEMY_TYPES = [
+        { name:'Слайм', icon:'🟢', hp:30, speed:1.5, dmg:8, radius:12, color:'#00ff66', xp:1, crystal:2 },
+        { name:'Бес', icon:'👿', hp:50, speed:2.2, dmg:12, radius:14, color:'#ff4444', xp:2, crystal:3 },
+        { name:'Призрак', icon:'👻', hp:40, speed:2.8, dmg:10, radius:13, color:'#aaccff', xp:2, crystal:3, phase:true },
+        { name:'Голем', icon:'🪨', hp:120, speed:1.0, dmg:20, radius:20, color:'#886644', xp:4, crystal:5 },
+        { name:'Маг', icon:'🧙', hp:35, speed:1.8, dmg:15, radius:13, color:'#cc44ff', xp:3, crystal:4, shoots:true },
+        { name:'Ниндзя', icon:'🥷', hp:45, speed:3.5, dmg:14, radius:12, color:'#333366', xp:3, crystal:4, teleport:true },
+    ];
+
+    const BOSS_TYPES = [
+        { name:'Дракон', icon:'🐉', hp:500, speed:1.2, dmg:30, radius:30, color:'#ff6600', xp:20, crystal:30, shoots:true, pattern:'circle' },
+        { name:'Демон', icon:'😈', hp:700, speed:1.5, dmg:25, radius:28, color:'#cc0000', xp:25, crystal:40, charges:true },
+        { name:'Титан', icon:'🗿', hp:1000, speed:0.8, dmg:40, radius:35, color:'#664400', xp:30, crystal:50, summons:true },
+        { name:'Дух Бездны', icon:'💀', hp:800, speed:1.8, dmg:35, radius:26, color:'#6600cc', xp:30, crystal:45, teleport:true, shoots:true },
+    ];
+
+    function spawnEnemy(type, wave) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 500 + Math.random() * 200;
+        const scaleMul = 1 + (wave - 1) * 0.08;
+        return {
+            x: state.player.x + Math.cos(angle) * dist,
+            y: state.player.y + Math.sin(angle) * dist,
+            hp: Math.floor(type.hp * scaleMul),
+            maxHp: Math.floor(type.hp * scaleMul),
+            speed: type.speed + wave * 0.02,
+            dmg: Math.floor(type.dmg * scaleMul),
+            radius: type.radius,
+            color: type.color,
+            xp: type.xp,
+            crystal: type.crystal,
+            name: type.name,
+            icon: type.icon,
+            isBoss: !!type.pattern || !!type.charges || !!type.summons || (type.hp >= 500),
+            shoots: type.shoots,
+            phase: type.phase,
+            teleport: type.teleport,
+            charges: type.charges,
+            summons: type.summons,
+            pattern: type.pattern,
+            shootTimer: 0,
+            actionTimer: 0,
+            stunTimer: 0,
+            flashTimer: 0,
+        };
+    }
+
+    // ===================== WAVE SYSTEM =====================
+    function startWave(n) {
+        state.wave = n;
+        state.betweenWaves = false;
+        state.waveCooldown = 0;
+        const isBossWave = n % 10 === 0;
+        const isMiniBoss = n % 5 === 0 && !isBossWave;
+
+        let banner = document.getElementById('wave-banner');
+        if (isBossWave) {
+            banner.textContent = `⚠️ БОСС — ВОЛНА ${n} ⚠️`;
+            banner.className = 'show boss';
+        } else if (isMiniBoss) {
+            banner.textContent = `⚡ МИНИ-БОСС — ВОЛНА ${n} ⚡`;
+            banner.className = 'show boss';
+        } else {
+            banner.textContent = `ВОЛНА ${n}`;
+            banner.className = 'show';
+        }
+        setTimeout(() => banner.className = '', 2000);
+
+        document.getElementById('wave-display').textContent = `Волна ${n}`;
+
+        if (isBossWave) {
+            const bossType = BOSS_TYPES[Math.floor(Math.random() * BOSS_TYPES.length)];
+            state.enemies.push(spawnEnemy(bossType, n));
+            // Add some minions
+            const minionCount = 3 + Math.floor(n / 10);
+            for (let i = 0; i < minionCount; i++) {
+                const t = ENEMY_TYPES[Math.floor(Math.random() * ENEMY_TYPES.length)];
+                state.enemies.push(spawnEnemy(t, n));
+            }
+            state.waveEnemiesLeft = 1 + minionCount;
+        } else if (isMiniBoss) {
+            const bossType = BOSS_TYPES[Math.floor(Math.random() * BOSS_TYPES.length)];
+            const miniBoss = spawnEnemy(bossType, Math.floor(n * 0.6));
+            miniBoss.hp = Math.floor(miniBoss.hp * 0.5);
+            miniBoss.maxHp = miniBoss.hp;
+            state.enemies.push(miniBoss);
+            const count = 5 + n;
+            for (let i = 0; i < count; i++) {
+                const t = ENEMY_TYPES[Math.floor(Math.random() * Math.min(ENEMY_TYPES.length, 2 + Math.floor(n / 3)))];
+                state.enemies.push(spawnEnemy(t, n));
+            }
+            state.waveEnemiesLeft = 1 + count;
+        } else {
+            const count = 5 + n * 2 + Math.floor(n * 0.5);
+            const maxType = Math.min(ENEMY_TYPES.length, 1 + Math.floor(n / 3));
+            for (let i = 0; i < count; i++) {
+                const t = ENEMY_TYPES[Math.floor(Math.random() * maxType)];
+                state.enemies.push(spawnEnemy(t, n));
+            }
+            state.waveEnemiesLeft = count;
+        }
+    }
+
+    // ===================== COMBAT =====================
+    function doAttack() {
+        if (state.attackCD > 0) return;
+        const wpn = getWeaponData(state.equippedWeapon);
+        const stars = starMultiplier(state.equippedWeapon);
+        const p = state.player;
+        const dx = state.mouse.x + state.camX - p.x;
+        const dy = state.mouse.y + state.camY - p.y;
+        const angle = Math.atan2(dy, dx);
+
+        const mods = getActiveAbilityMods();
+        let isCrit = Math.random() < mods.critChance;
+        let baseDmg = Math.floor(wpn.dmg * stars * p.atkMul * (isCrit ? 2 : 1));
+        // Berserker
+        if (mods.berserker > 0 && p.hp / p.maxHp < 0.3) {
+            baseDmg = Math.floor(baseDmg * (1 + mods.berserker));
+        }
+
+        if (wpn.type === 'melee') {
+            // Melee arc
+            const arcAngle = 1.2; // radians
+            state.enemies.forEach(e => {
+                const edx = e.x - p.x;
+                const edy = e.y - p.y;
+                const dist = Math.sqrt(edx * edx + edy * edy);
+                if (dist > wpn.range * stars + e.radius + p.radius) return;
+                const eAngle = Math.atan2(edy, edx);
+                let diff = eAngle - angle;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                if (Math.abs(diff) < arcAngle / 2) {
+                    damageEnemy(e, baseDmg, isCrit);
+                }
+            });
+            // Slash particles
+            for (let i = 0; i < 8; i++) {
+                const a = angle - 0.6 + Math.random() * 1.2;
+                const d = wpn.range * 0.5 + Math.random() * wpn.range * 0.5;
+                state.particles.push({
+                    x: p.x + Math.cos(a) * d,
+                    y: p.y + Math.sin(a) * d,
+                    vx: Math.cos(a) * 2,
+                    vy: Math.sin(a) * 2,
+                    life: 15,
+                    maxLife: 15,
+                    color: isCrit ? '#ffaa00' : '#ffffff',
+                    size: 3 + Math.random() * 3,
+                });
+            }
+            state.attackCD = 1 / (wpn.speed * (1 + (getStars(state.equippedWeapon) - 1) * 0.05));
+        } else {
+            // Ranged projectile
+            const projSpeed = wpn.projSpeed || 8;
+            const projSize = wpn.projSize || 5;
+            state.projectiles.push({
+                x: p.x + Math.cos(angle) * 20,
+                y: p.y + Math.sin(angle) * 20,
+                vx: Math.cos(angle) * projSpeed,
+                vy: Math.sin(angle) * projSpeed,
+                dmg: baseDmg,
+                radius: projSize,
+                life: wpn.range / projSpeed,
+                color: wpn.color === '#aaaaaa' ? '#ffcc00' : wpn.color,
+                isCrit: isCrit,
+                owner: 'player',
+                piercing: getStars(state.equippedWeapon) >= 4,
+            });
+            state.attackCD = 1 / (wpn.speed * (1 + (getStars(state.equippedWeapon) - 1) * 0.05));
+        }
+
+        // Lifesteal
+        if (mods.lifesteal > 0) {
+            const heal = Math.floor(baseDmg * mods.lifesteal);
+            p.hp = Math.min(p.maxHp, p.hp + heal);
+        }
+    }
+
+    function doSkillQ() {
+        if (state.qCD > 0) return;
+        const ch = getCharData(state.equippedChar);
+        const p = state.player;
+        const stars = starMultiplier(state.equippedChar);
+        const baseDmg = Math.floor(25 * stars * p.atkMul);
+
+        state.qCD = ch.qCD;
+
+        const dx = state.mouse.x + state.camX - p.x;
+        const dy = state.mouse.y + state.camY - p.y;
+        const angle = Math.atan2(dy, dx);
+
+        switch (ch.id) {
+            case 'blade': // Wide slash
+                state.enemies.forEach(e => {
+                    const dist = Math.hypot(e.x - p.x, e.y - p.y);
+                    if (dist < 100 * stars) damageEnemy(e, baseDmg * 1.5, false);
+                });
+                for (let i = 0; i < 20; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    state.particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, life: 20, maxLife: 20, color: '#ffffff', size: 4 });
+                }
+                break;
+            case 'spark': // Lightning bolt
+                for (let i = 0; i < 5; i++) {
+                    state.projectiles.push({
+                        x: p.x, y: p.y,
+                        vx: Math.cos(angle + (i - 2) * 0.2) * 12,
+                        vy: Math.sin(angle + (i - 2) * 0.2) * 12,
+                        dmg: baseDmg, radius: 4, life: 30, color: '#00ccff', isCrit: false, owner: 'player',
+                    });
+                }
+                break;
+            case 'frost': // Ice spike
+                state.projectiles.push({
+                    x: p.x, y: p.y,
+                    vx: Math.cos(angle) * 8, vy: Math.sin(angle) * 8,
+                    dmg: baseDmg * 2, radius: 10, life: 40, color: '#88ddff', isCrit: false, owner: 'player',
+                    onHit: (e) => { e.stunTimer = Math.max(e.stunTimer, 60); }
+                });
+                break;
+            case 'blaze': // Fireball
+                state.projectiles.push({
+                    x: p.x, y: p.y,
+                    vx: Math.cos(angle) * 7, vy: Math.sin(angle) * 7,
+                    dmg: baseDmg * 2.5, radius: 14, life: 35, color: '#ff6600', isCrit: false, owner: 'player', explosive: 80,
+                });
+                break;
+            case 'shadow': // Shadow strike - teleport and damage
+                p.x += Math.cos(angle) * 120;
+                p.y += Math.sin(angle) * 120;
+                state.enemies.forEach(e => {
+                    if (Math.hypot(e.x - p.x, e.y - p.y) < 60) damageEnemy(e, baseDmg * 2, false);
+                });
+                p.invincible = 30;
+                break;
+            case 'titan': // Shield bash
+                state.enemies.forEach(e => {
+                    const dist = Math.hypot(e.x - p.x, e.y - p.y);
+                    if (dist < 80) {
+                        damageEnemy(e, baseDmg * 1.2, false);
+                        e.stunTimer = 90;
+                        const a2 = Math.atan2(e.y - p.y, e.x - p.x);
+                        e.x += Math.cos(a2) * 80;
+                        e.y += Math.sin(a2) * 80;
+                    }
+                });
+                break;
+            case 'viper': // Poison spit
+                for (let i = 0; i < 3; i++) {
+                    state.projectiles.push({
+                        x: p.x, y: p.y,
+                        vx: Math.cos(angle + (i - 1) * 0.3) * 9,
+                        vy: Math.sin(angle + (i - 1) * 0.3) * 9,
+                        dmg: baseDmg, radius: 6, life: 30, color: '#44ff44', isCrit: false, owner: 'player',
+                        poison: 5,
+                    });
+                }
+                break;
+            case 'nova': // Star beam
+                state.projectiles.push({
+                    x: p.x, y: p.y,
+                    vx: Math.cos(angle) * 10, vy: Math.sin(angle) * 10,
+                    dmg: baseDmg * 2, radius: 8, life: 50, color: '#ffcc00', isCrit: false, owner: 'player', piercing: true,
+                });
+                break;
+            case 'chronos': // Slow enemies
+                state.enemies.forEach(e => {
+                    if (Math.hypot(e.x - p.x, e.y - p.y) < 200) {
+                        e.speed *= 0.4;
+                        e.stunTimer = Math.max(e.stunTimer, 120);
+                    }
+                });
+                for (let i = 0; i < 30; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const d = Math.random() * 200;
+                    state.particles.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, vx: 0, vy: -1, life: 40, maxLife: 40, color: '#88aaff', size: 3 });
+                }
+                break;
+            case 'void': // Rift
+                const rx = p.x + Math.cos(angle) * 150;
+                const ry = p.y + Math.sin(angle) * 150;
+                state.enemies.forEach(e => {
+                    if (Math.hypot(e.x - rx, e.y - ry) < 100) {
+                        damageEnemy(e, baseDmg * 1.8, false);
+                        const a2 = Math.atan2(ry - e.y, rx - e.x);
+                        e.x += Math.cos(a2) * 40;
+                        e.y += Math.sin(a2) * 40;
+                    }
+                });
+                for (let i = 0; i < 25; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    state.particles.push({ x: rx + Math.cos(a) * Math.random() * 100, y: ry + Math.sin(a) * Math.random() * 100, vx: Math.cos(a) * -2, vy: Math.sin(a) * -2, life: 30, maxLife: 30, color: '#9900ff', size: 5 });
+                }
+                break;
+        }
+    }
+
+    function doSkillE() {
+        if (state.eCD > 0 || state.player.energy < 100) return;
+        const ch = getCharData(state.equippedChar);
+        const p = state.player;
+        const stars = starMultiplier(state.equippedChar);
+        const baseDmg = Math.floor(50 * stars * p.atkMul);
+
+        state.eCD = ch.eCD;
+        p.energy = 0;
+
+        switch (ch.id) {
+            case 'blade': // Blade storm
+                for (let i = 0; i < 36; i++) {
+                    const a = (i / 36) * Math.PI * 2;
+                    state.projectiles.push({
+                        x: p.x, y: p.y, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6,
+                        dmg: baseDmg, radius: 5, life: 25, color: '#ffffff', isCrit: false, owner: 'player',
+                    });
+                }
+                break;
+            case 'spark': // Chain lightning
+                let targets = [...state.enemies].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 8);
+                targets.forEach(e => {
+                    damageEnemy(e, baseDmg * 1.5, false);
+                    e.stunTimer = 60;
+                });
+                break;
+            case 'frost': // Blizzard
+                for (let i = 0; i < 50; i++) {
+                    setTimeout(() => {
+                        if (!state.running) return;
+                        const a = Math.random() * Math.PI * 2;
+                        const d = Math.random() * 200;
+                        state.projectiles.push({
+                            x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d,
+                            vx: 0, vy: 0, dmg: Math.floor(baseDmg * 0.4), radius: 8, life: 10, color: '#aaddff', isCrit: false, owner: 'player',
+                        });
+                    }, i * 50);
+                }
+                break;
+            case 'blaze': // Inferno
+                for (let i = 0; i < 12; i++) {
+                    const a = (i / 12) * Math.PI * 2;
+                    state.projectiles.push({
+                        x: p.x, y: p.y, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5,
+                        dmg: baseDmg * 0.8, radius: 12, life: 30, color: '#ff4400', isCrit: false, owner: 'player', explosive: 60,
+                    });
+                }
+                break;
+            case 'shadow': // Eclipse - invis + massive damage
+                p.invincible = 180;
+                state.enemies.forEach(e => {
+                    if (Math.hypot(e.x - p.x, e.y - p.y) < 200) {
+                        damageEnemy(e, baseDmg * 2, true);
+                    }
+                });
+                break;
+            case 'titan': // Invincibility
+                p.invincible = 300;
+                p.hp = Math.min(p.maxHp, p.hp + Math.floor(p.maxHp * 0.3));
+                break;
+            case 'viper': // Plague
+                state.enemies.forEach(e => {
+                    e.poison = (e.poison || 0) + 10;
+                });
+                break;
+            case 'nova': // Supernova
+                state.enemies.forEach(e => {
+                    const dist = Math.hypot(e.x - p.x, e.y - p.y);
+                    if (dist < 300) damageEnemy(e, Math.floor(baseDmg * 3 * (1 - dist / 300)), false);
+                });
+                for (let i = 0; i < 60; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const d = Math.random() * 300;
+                    state.particles.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, life: 30, maxLife: 30, color: '#ffdd00', size: 6 });
+                }
+                break;
+            case 'chronos': // Time stop
+                state.enemies.forEach(e => { e.stunTimer = Math.max(e.stunTimer, 300); });
+                break;
+            case 'void': // Black hole
+                const bx = p.x + (state.mouse.x + state.camX - p.x) * 0.5;
+                const by = p.y + (state.mouse.y + state.camY - p.y) * 0.5;
+                // Pull and damage over time
+                for (let i = 0; i < 60; i++) {
+                    setTimeout(() => {
+                        if (!state.running) return;
+                        state.enemies.forEach(e => {
+                            const dist = Math.hypot(e.x - bx, e.y - by);
+                            if (dist < 250) {
+                                const a = Math.atan2(by - e.y, bx - e.x);
+                                e.x += Math.cos(a) * 3;
+                                e.y += Math.sin(a) * 3;
+                                if (dist < 50) damageEnemy(e, Math.floor(baseDmg * 0.3), false);
+                            }
+                        });
+                        state.particles.push({ x: bx + (Math.random() - 0.5) * 60, y: by + (Math.random() - 0.5) * 60, vx: 0, vy: 0, life: 10, maxLife: 10, color: '#6600cc', size: 8 });
+                    }, i * 50);
+                }
+                break;
+        }
+    }
+
+    function damageEnemy(e, dmg, isCrit) {
+        e.hp -= dmg;
+        e.flashTimer = 8;
+        state.damageNumbers.push({
+            x: e.x + (Math.random() - 0.5) * 20,
+            y: e.y - e.radius - 5,
+            text: dmg.toString(),
+            color: isCrit ? '#ffaa00' : '#ffffff',
+            life: 45,
+            vy: -1.5,
+            size: isCrit ? 20 : 15,
+        });
+
+        // Thorns from mods
+        const mods = getActiveAbilityMods();
+        if (mods.thorns > 0) {
+            // thorns is reflected when player is HIT, not here
+        }
+
+        if (e.hp <= 0) {
+            killEnemy(e);
+        }
+    }
+
+    function killEnemy(e) {
+        const mods = getActiveAbilityMods();
+        const crystalDrop = Math.floor(e.crystal * mods.luckMul);
+        state.crystals += crystalDrop;
+        state.totalCrystals += crystalDrop;
+        state.kills++;
+        state.player.energy = Math.min(state.player.maxEnergy, state.player.energy + (e.isBoss ? 30 : 5));
+
+        // Particles
+        for (let i = 0; i < 12; i++) {
+            const a = Math.random() * Math.PI * 2;
+            state.particles.push({
+                x: e.x, y: e.y,
+                vx: Math.cos(a) * (2 + Math.random() * 3),
+                vy: Math.sin(a) * (2 + Math.random() * 3),
+                life: 20 + Math.random() * 15,
+                maxLife: 35,
+                color: e.color,
+                size: 3 + Math.random() * 4,
+            });
+        }
+
+        // Crystal pickup
+        state.pickups.push({
+            x: e.x, y: e.y,
+            type: 'crystal',
+            value: crystalDrop,
+            life: 300,
+        });
+
+        // HP orb chance
+        if (Math.random() < 0.15) {
+            state.pickups.push({ x: e.x + 10, y: e.y, type: 'hp', value: 15, life: 300 });
+        }
+
+        // Update UI
+        document.getElementById('crystals-display').textContent = `💎 ${state.crystals}`;
+        document.getElementById('kills-display').textContent = `☠ ${state.kills}`;
+
+        // Remove enemy
+        const idx = state.enemies.indexOf(e);
+        if (idx >= 0) state.enemies.splice(idx, 1);
+        state.waveEnemiesLeft--;
+    }
+
+    function damagePlayer(dmg) {
+        if (state.player.invincible > 0) return;
+        if (state.shieldActive) {
+            state.shieldActive = false;
+            for (let i = 0; i < 15; i++) {
+                const a = Math.random() * Math.PI * 2;
+                state.particles.push({ x: state.player.x + Math.cos(a) * 20, y: state.player.y + Math.sin(a) * 20, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, life: 20, maxLife: 20, color: '#00ccff', size: 4 });
+            }
+            return;
+        }
+        state.player.hp -= dmg;
+        state.player.invincible = 20;
+        if (state.player.hp <= 0) {
+            gameOver();
+        }
+    }
+
+    function gameOver() {
+        state.running = false;
+        document.getElementById('death-wave').textContent = state.wave;
+        document.getElementById('death-kills').textContent = state.kills;
+        document.getElementById('death-crystals').textContent = state.totalCrystals;
+        document.getElementById('death-screen').classList.add('active');
+    }
+
+    // ===================== GAME LOOP =====================
+    let lastTime = 0;
+    const FPS = 60;
+    const FRAME_TIME = 1000 / FPS;
+    let accumulator = 0;
+
+    function gameLoop(timestamp) {
+        requestAnimationFrame(gameLoop);
+        if (!state.running || state.paused) return;
+
+        const dt = Math.min(timestamp - lastTime, 100);
+        lastTime = timestamp;
+        accumulator += dt;
+
+        while (accumulator >= FRAME_TIME) {
+            update();
+            accumulator -= FRAME_TIME;
+        }
+        render();
+    }
+
+    function update() {
+        const p = state.player;
+        if (!p) return;
+
+        // Cooldowns (in seconds, decrement per frame at 60fps)
+        const dt = 1 / 60;
+        if (state.attackCD > 0) state.attackCD -= dt;
+        if (state.qCD > 0) state.qCD -= dt;
+        if (state.eCD > 0) state.eCD -= dt;
+        if (state.dashCD > 0) state.dashCD -= dt;
+        if (p.invincible > 0) p.invincible--;
+
+        // Energy regen
+        p.energy = Math.min(p.maxEnergy, p.energy + 0.05);
+
+        // Shield ability
+        const ab = state.equippedAbility ? getAbilityData(state.equippedAbility) : null;
+        if (ab && ab.type === 'shield') {
+            if (state.shieldCooldownTimer > 0) state.shieldCooldownTimer -= dt;
+            if (!state.shieldActive && state.shieldCooldownTimer <= 0) {
+                state.shieldActive = true;
+                state.shieldCooldownTimer = ab.value;
+            }
+        }
+        // Passive heal
+        if (ab && ab.type === 'passive_heal') {
+            if (Math.random() < 0.01) {
+                const heal = Math.floor(p.maxHp * ab.value * 0.05 * starMultiplier(state.equippedAbility));
+                p.hp = Math.min(p.maxHp, p.hp + heal);
+            }
+        }
+
+        // Dash
+        if (state.dashTimer > 0) {
+            state.dashTimer--;
+            p.x += state.dashDx * 8;
+            p.y += state.dashDy * 8;
+            p.invincible = Math.max(p.invincible, 2);
+        } else {
+            // Movement
+            let mx = 0, my = 0;
+            if (state.keys['w'] || state.keys['ц']) my -= 1;
+            if (state.keys['s'] || state.keys['ы']) my += 1;
+            if (state.keys['a'] || state.keys['ф']) mx -= 1;
+            if (state.keys['d'] || state.keys['в']) mx += 1;
+            if (mx !== 0 && my !== 0) { mx *= 0.707; my *= 0.707; }
+            p.x += mx * p.speed;
+            p.y += my * p.speed;
+        }
+
+        // Arena bounds
+        const half = state.arenaSize / 2;
+        p.x = Math.max(-half, Math.min(half, p.x));
+        p.y = Math.max(-half, Math.min(half, p.y));
+
+        // Hold to attack
+        if (state.mouse.down && state.dashTimer <= 0) {
+            doAttack();
+        }
+
+        // Camera
+        state.camX += (p.x - canvas.width / 2 - state.camX) * 0.1;
+        state.camY += (p.y - canvas.height / 2 - state.camY) * 0.1;
+
+        // Enemies
+        state.enemies.forEach(e => {
+            if (e.stunTimer > 0) { e.stunTimer--; return; }
+
+            const dx = p.x - e.x;
+            const dy = p.y - e.y;
+            const dist = Math.hypot(dx, dy);
+            const angle = Math.atan2(dy, dx);
+
+            // Movement toward player
+            if (!e.teleport || e.actionTimer <= 0) {
+                e.x += Math.cos(angle) * e.speed;
+                e.y += Math.sin(angle) * e.speed;
+            }
+
+            // Flash timer
+            if (e.flashTimer > 0) e.flashTimer--;
+
+            // Contact damage
+            if (dist < e.radius + p.radius) {
+                damagePlayer(e.dmg);
+                // Thorns
+                const mods = getActiveAbilityMods();
+                if (mods.thorns > 0) {
+                    const thornDmg = Math.floor(e.dmg * mods.thorns);
+                    damageEnemy(e, thornDmg, false);
+                }
+            }
+
+            // Shooting enemies
+            if (e.shoots) {
+                e.shootTimer -= dt;
+                if (e.shootTimer <= 0) {
+                    e.shootTimer = e.isBoss ? 1.5 : 2.5;
+                    if (e.pattern === 'circle') {
+                        for (let i = 0; i < 8; i++) {
+                            const a = (i / 8) * Math.PI * 2;
+                            state.projectiles.push({
+                                x: e.x, y: e.y, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4,
+                                dmg: Math.floor(e.dmg * 0.5), radius: 5, life: 60, color: '#ff4444', owner: 'enemy',
+                            });
+                        }
+                    } else {
+                        state.projectiles.push({
+                            x: e.x, y: e.y, vx: Math.cos(angle) * 5, vy: Math.sin(angle) * 5,
+                            dmg: Math.floor(e.dmg * 0.6), radius: 5, life: 60, color: '#ff4444', owner: 'enemy',
+                        });
+                    }
+                }
+            }
+
+            // Teleport
+            if (e.teleport) {
+                e.actionTimer -= dt;
+                if (e.actionTimer <= 0) {
+                    e.actionTimer = 3 + Math.random() * 2;
+                    const ta = Math.random() * Math.PI * 2;
+                    const td = 80 + Math.random() * 120;
+                    e.x = p.x + Math.cos(ta) * td;
+                    e.y = p.y + Math.sin(ta) * td;
+                    for (let i = 0; i < 8; i++) {
+                        state.particles.push({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, life: 15, maxLife: 15, color: '#9900ff', size: 4 });
+                    }
+                }
+            }
+
+            // Charges (boss)
+            if (e.charges) {
+                e.actionTimer -= dt;
+                if (e.actionTimer <= 0) {
+                    e.actionTimer = 4;
+                    e.speed *= 3;
+                    setTimeout(() => { if (e.hp > 0) e.speed /= 3; }, 800);
+                }
+            }
+
+            // Summons (boss)
+            if (e.summons) {
+                e.actionTimer -= dt;
+                if (e.actionTimer <= 0) {
+                    e.actionTimer = 8;
+                    for (let i = 0; i < 3; i++) {
+                        const t = ENEMY_TYPES[Math.floor(Math.random() * 2)];
+                        const se = spawnEnemy(t, state.wave);
+                        se.x = e.x + (Math.random() - 0.5) * 60;
+                        se.y = e.y + (Math.random() - 0.5) * 60;
+                        state.enemies.push(se);
+                    }
+                }
+            }
+
+            // Poison
+            if (e.poison && e.poison > 0) {
+                e.hp -= 1;
+                e.poison -= dt;
+                if (e.hp <= 0) killEnemy(e);
+            }
+        });
+
+        // Projectiles
+        for (let i = state.projectiles.length - 1; i >= 0; i--) {
+            const proj = state.projectiles[i];
+            proj.x += proj.vx;
+            proj.y += proj.vy;
+            proj.life--;
+
+            if (proj.life <= 0) {
+                state.projectiles.splice(i, 1);
+                continue;
+            }
+
+            if (proj.owner === 'player') {
+                for (let j = state.enemies.length - 1; j >= 0; j--) {
+                    const e = state.enemies[j];
+                    if (Math.hypot(proj.x - e.x, proj.y - e.y) < proj.radius + e.radius) {
+                        damageEnemy(e, proj.dmg, proj.isCrit);
+                        if (proj.onHit) proj.onHit(e);
+                        if (proj.poison) e.poison = (e.poison || 0) + proj.poison;
+                        if (proj.explosive) {
+                            // AoE
+                            state.enemies.forEach(e2 => {
+                                if (e2 !== e && Math.hypot(proj.x - e2.x, proj.y - e2.y) < proj.explosive) {
+                                    damageEnemy(e2, Math.floor(proj.dmg * 0.5), false);
+                                }
+                            });
+                            for (let k = 0; k < 15; k++) {
+                                const a = Math.random() * Math.PI * 2;
+                                state.particles.push({ x: proj.x, y: proj.y, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, life: 20, maxLife: 20, color: '#ff6600', size: 5 });
+                            }
+                        }
+                        if (!proj.piercing) {
+                            state.projectiles.splice(i, 1);
+                            break;
+                        }
+                    }
+                }
+            } else if (proj.owner === 'enemy') {
+                if (Math.hypot(proj.x - p.x, proj.y - p.y) < proj.radius + p.radius) {
+                    damagePlayer(proj.dmg);
+                    state.projectiles.splice(i, 1);
+                }
+            }
+        }
+
+        // Pickups
+        for (let i = state.pickups.length - 1; i >= 0; i--) {
+            const pk = state.pickups[i];
+            pk.life--;
+            if (pk.life <= 0) { state.pickups.splice(i, 1); continue; }
+            const dist = Math.hypot(pk.x - p.x, pk.y - p.y);
+            // Magnet
+            if (dist < 100) {
+                const a = Math.atan2(p.y - pk.y, p.x - pk.x);
+                pk.x += Math.cos(a) * 4;
+                pk.y += Math.sin(a) * 4;
+            }
+            if (dist < 20) {
+                if (pk.type === 'hp') {
+                    p.hp = Math.min(p.maxHp, p.hp + pk.value);
+                }
+                state.pickups.splice(i, 1);
+            }
+        }
+
+        // Particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+            const pt = state.particles[i];
+            pt.x += pt.vx;
+            pt.y += pt.vy;
+            pt.vx *= 0.96;
+            pt.vy *= 0.96;
+            pt.life--;
+            if (pt.life <= 0) state.particles.splice(i, 1);
+        }
+
+        // Damage numbers
+        for (let i = state.damageNumbers.length - 1; i >= 0; i--) {
+            const dn = state.damageNumbers[i];
+            dn.y += dn.vy;
+            dn.life--;
+            if (dn.life <= 0) state.damageNumbers.splice(i, 1);
+        }
+
+        // Wave check
+        if (state.enemies.length === 0 && state.waveEnemiesLeft <= 0) {
+            if (!state.betweenWaves) {
+                state.betweenWaves = true;
+                state.waveCooldown = 180; // 3 seconds
+            }
+            state.waveCooldown--;
+            if (state.waveCooldown <= 0) {
+                startWave(state.wave + 1);
+            }
+        }
+
+        // Update HUD
+        const hpPct = Math.max(0, p.hp / p.maxHp * 100);
+        document.getElementById('hp-fill').style.width = hpPct + '%';
+        document.getElementById('hp-text').textContent = `${Math.max(0, p.hp)}/${p.maxHp}`;
+        const enPct = p.energy / p.maxEnergy * 100;
+        document.getElementById('energy-fill').style.width = enPct + '%';
+        document.getElementById('energy-text').textContent = `${Math.floor(p.energy)}/${p.maxEnergy}`;
+
+        // Ability slots
+        updateAbilitySlots();
+    }
+
+    function updateAbilitySlots() {
+        const atkSlot = document.getElementById('slot-attack');
+        atkSlot.className = 'ability-slot' + (state.attackCD <= 0 ? ' ready' : '');
+
+        const qSlot = document.getElementById('slot-q');
+        qSlot.className = 'ability-slot' + (state.qCD <= 0 ? ' ready' : '');
+        const qCD = qSlot.querySelector('.cd-overlay');
+        if (state.qCD > 0) {
+            if (!qCD) { const d = document.createElement('div'); d.className = 'cd-overlay'; qSlot.appendChild(d); d.textContent = Math.ceil(state.qCD) + 's'; }
+            else qCD.textContent = Math.ceil(state.qCD) + 's';
+        } else if (qCD) qCD.remove();
+
+        const eSlot = document.getElementById('slot-e');
+        eSlot.className = 'ability-slot' + (state.eCD <= 0 && state.player.energy >= 100 ? ' ready' : '');
+        const eCD = eSlot.querySelector('.cd-overlay');
+        if (state.eCD > 0) {
+            if (!eCD) { const d = document.createElement('div'); d.className = 'cd-overlay'; eSlot.appendChild(d); d.textContent = Math.ceil(state.eCD) + 's'; }
+            else eCD.textContent = Math.ceil(state.eCD) + 's';
+        } else if (state.player.energy < 100) {
+            if (!eCD) { const d = document.createElement('div'); d.className = 'cd-overlay'; eSlot.appendChild(d); d.textContent = Math.floor(state.player.energy) + '%'; }
+            else eCD.textContent = Math.floor(state.player.energy) + '%';
+        } else if (eCD) eCD.remove();
+
+        const dashSlot = document.getElementById('slot-dash');
+        dashSlot.className = 'ability-slot' + (state.dashCD <= 0 ? ' ready' : '');
+        const dashCD_el = dashSlot.querySelector('.cd-overlay');
+        if (state.dashCD > 0) {
+            if (!dashCD_el) { const d = document.createElement('div'); d.className = 'cd-overlay'; dashSlot.appendChild(d); d.textContent = Math.ceil(state.dashCD) + 's'; }
+            else dashCD_el.textContent = Math.ceil(state.dashCD) + 's';
+        } else if (dashCD_el) dashCD_el.remove();
+    }
+
+    // ===================== RENDERING =====================
+    function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(-state.camX, -state.camY);
+
+        drawArena();
+        drawPickups();
+        drawEnemies();
+        drawProjectiles();
+        drawPlayer();
+        drawParticles();
+        drawDamageNumbers();
+
+        ctx.restore();
+    }
+
+    function drawArena() {
+        const half = state.arenaSize / 2;
+        // Grid
+        ctx.strokeStyle = 'rgba(102, 68, 204, 0.08)';
+        ctx.lineWidth = 1;
+        const gridSize = 80;
+        const startX = Math.floor((-half) / gridSize) * gridSize;
+        const startY = Math.floor((-half) / gridSize) * gridSize;
+        for (let x = startX; x <= half; x += gridSize) {
+            ctx.beginPath(); ctx.moveTo(x, -half); ctx.lineTo(x, half); ctx.stroke();
+        }
+        for (let y = startY; y <= half; y += gridSize) {
+            ctx.beginPath(); ctx.moveTo(-half, y); ctx.lineTo(half, y); ctx.stroke();
+        }
+
+        // Border
+        const pulse = Math.sin(Date.now() * 0.003) * 0.3 + 0.7;
+        ctx.strokeStyle = `rgba(204, 68, 255, ${0.3 * pulse})`;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-half, -half, state.arenaSize, state.arenaSize);
+
+        // Corner glow
+        const corners = [[-half, -half], [half, -half], [-half, half], [half, half]];
+        corners.forEach(([cx, cy]) => {
+            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 80);
+            grad.addColorStop(0, `rgba(204, 68, 255, ${0.2 * pulse})`);
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.fillRect(cx - 80, cy - 80, 160, 160);
+        });
+    }
+
+    function drawPlayer() {
+        const p = state.player;
+        const ch = getCharData(state.equippedChar);
+
+        // Shield
+        if (state.shieldActive) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius + 8, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(0, 204, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        // Invincibility flash
+        if (p.invincible > 0 && Math.floor(p.invincible / 3) % 2 === 0) {
+            ctx.globalAlpha = 0.5;
+        }
+
+        // Glow
+        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 2.5);
+        grad.addColorStop(0, ch.color + '44');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.fillRect(p.x - p.radius * 3, p.y - p.radius * 3, p.radius * 6, p.radius * 6);
+
+        // Body
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = ch.color;
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Icon
+        ctx.font = '18px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ch.icon, p.x, p.y);
+
+        ctx.globalAlpha = 1;
+
+        // Direction indicator
+        const angle = Math.atan2(state.mouse.y + state.camY - p.y, state.mouse.x + state.camX - p.x);
+        ctx.beginPath();
+        ctx.moveTo(p.x + Math.cos(angle) * (p.radius + 4), p.y + Math.sin(angle) * (p.radius + 4));
+        ctx.lineTo(p.x + Math.cos(angle) * (p.radius + 14), p.y + Math.sin(angle) * (p.radius + 14));
+        ctx.strokeStyle = '#ffffff88';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    function drawEnemies() {
+        state.enemies.forEach(e => {
+            // Glow
+            const grad = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.radius * 2);
+            grad.addColorStop(0, e.color + '33');
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.fillRect(e.x - e.radius * 2, e.y - e.radius * 2, e.radius * 4, e.radius * 4);
+
+            // Body
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+            ctx.fillStyle = e.flashTimer > 0 ? '#ffffff' : e.color;
+            ctx.fill();
+            if (e.isBoss) {
+                ctx.strokeStyle = '#ffaa00';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            // Stun indicator
+            if (e.stunTimer > 0) {
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#ffff00';
+                ctx.fillText('💫', e.x, e.y - e.radius - 10);
+            }
+
+            // Icon
+            ctx.font = (e.isBoss ? '22' : '14') + 'px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(e.icon, e.x, e.y);
+
+            // HP bar
+            if (e.hp < e.maxHp) {
+                const barW = e.radius * 2;
+                const barH = 4;
+                const barX = e.x - barW / 2;
+                const barY = e.y - e.radius - 8;
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(barX, barY, barW, barH);
+                ctx.fillStyle = e.hp / e.maxHp > 0.3 ? '#00ff66' : '#ff3333';
+                ctx.fillRect(barX, barY, barW * (e.hp / e.maxHp), barH);
+            }
+
+            // Boss name
+            if (e.isBoss) {
+                ctx.font = '11px Arial';
+                ctx.fillStyle = '#ffaa00';
+                ctx.textAlign = 'center';
+                ctx.fillText(e.name, e.x, e.y + e.radius + 14);
+            }
+        });
+    }
+
+    function drawProjectiles() {
+        state.projectiles.forEach(proj => {
+            ctx.beginPath();
+            ctx.arc(proj.x, proj.y, proj.radius, 0, Math.PI * 2);
+            ctx.fillStyle = proj.color || '#ffcc00';
+            ctx.fill();
+
+            // Trail
+            ctx.beginPath();
+            ctx.arc(proj.x - proj.vx, proj.y - proj.vy, proj.radius * 0.6, 0, Math.PI * 2);
+            ctx.fillStyle = (proj.color || '#ffcc00') + '66';
+            ctx.fill();
+        });
+    }
+
+    function drawPickups() {
+        state.pickups.forEach(pk => {
+            const bob = Math.sin(Date.now() * 0.005 + pk.x) * 3;
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            if (pk.type === 'crystal') {
+                ctx.fillText('💎', pk.x, pk.y + bob);
+            } else if (pk.type === 'hp') {
+                ctx.fillText('💚', pk.x, pk.y + bob);
+            }
+        });
+    }
+
+    function drawParticles() {
+        state.particles.forEach(pt => {
+            const alpha = pt.life / pt.maxLife;
+            ctx.globalAlpha = alpha;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.size * alpha, 0, Math.PI * 2);
+            ctx.fillStyle = pt.color;
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+    }
+
+    function drawDamageNumbers() {
+        state.damageNumbers.forEach(dn => {
+            const alpha = dn.life / 45;
+            ctx.globalAlpha = alpha;
+            ctx.font = `bold ${dn.size}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = dn.color;
+            ctx.fillText(dn.text, dn.x, dn.y);
+        });
+        ctx.globalAlpha = 1;
+    }
+
+    // ===================== INPUT =====================
+    document.addEventListener('keydown', e => {
+        state.keys[e.key.toLowerCase()] = true;
+
+        if (e.key.toLowerCase() === 'q' || e.key.toLowerCase() === 'й') {
+            if (state.running && !state.paused) doSkillQ();
+        }
+        if (e.key.toLowerCase() === 'e' || e.key.toLowerCase() === 'у') {
+            if (state.running && !state.paused) doSkillE();
+        }
+        if (e.key === 'Shift') {
+            if (state.running && !state.paused && state.dashCD <= 0 && state.dashTimer <= 0) {
+                // Dash toward mouse
+                const dx = state.mouse.x + state.camX - state.player.x;
+                const dy = state.mouse.y + state.camY - state.player.y;
+                const dist = Math.hypot(dx, dy);
+                state.dashDx = dx / dist;
+                state.dashDy = dy / dist;
+                state.dashTimer = 8;
+                state.dashCD = 3;
+            }
+        }
+        if (e.key.toLowerCase() === 'g' || e.key.toLowerCase() === 'п') {
+            toggleGacha();
+        }
+        if (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'ш') {
+            toggleInventory();
+        }
+    });
+
+    document.addEventListener('keyup', e => {
+        state.keys[e.key.toLowerCase()] = false;
+    });
+
+    document.addEventListener('mousemove', e => {
+        state.mouse.x = e.clientX;
+        state.mouse.y = e.clientY;
+    });
+
+    document.addEventListener('mousedown', e => {
+        if (e.button === 0) state.mouse.down = true;
+    });
+
+    document.addEventListener('mouseup', e => {
+        if (e.button === 0) state.mouse.down = false;
+    });
+
+    // Prevent context menu
+    document.addEventListener('contextmenu', e => e.preventDefault());
+
+    // ===================== GACHA SYSTEM =====================
+    let currentBanner = 'characters';
+
+    function toggleGacha() {
+        const overlay = document.getElementById('gacha-overlay');
+        if (overlay.classList.contains('active')) {
+            overlay.classList.remove('active');
+            state.paused = false;
+        } else {
+            overlay.classList.add('active');
+            state.paused = true;
+            updateGachaUI();
+        }
+    }
+
+    function toggleInventory() {
+        const overlay = document.getElementById('inventory-overlay');
+        if (overlay.classList.contains('active')) {
+            overlay.classList.remove('active');
+            state.paused = false;
+        } else {
+            overlay.classList.add('active');
+            state.paused = true;
+            renderInventory();
+        }
+    }
+
+    function updateGachaUI() {
+        document.getElementById('crystals-in-gacha').textContent = `💎 ${state.crystals}`;
+        document.getElementById('pull1-btn').disabled = state.crystals < 50;
+        document.getElementById('pull10-btn').disabled = state.crystals < 450;
+    }
+
+    function doPull(count) {
+        const cost = count === 1 ? 50 : 450;
+        if (state.crystals < cost) return;
+        state.crystals -= cost;
+        document.getElementById('crystals-display').textContent = `💎 ${state.crystals}`;
+
+        const results = [];
+        const pool = getPool(currentBanner);
+
+        for (let i = 0; i < count; i++) {
+            const rarity = rollRarity(state.pity);
+
+            // Update pity
+            if (rarity === 'legendary') { state.pity.legendary = 0; state.pity.epic = 0; }
+            else if (rarity === 'epic') { state.pity.epic = 0; state.pity.legendary++; }
+            else { state.pity.epic++; state.pity.legendary++; }
+
+            const rarityPool = pool.filter(item => item.rarity === rarity);
+            if (rarityPool.length === 0) {
+                // Fallback to common
+                const fallback = pool.filter(item => item.rarity === 'common');
+                results.push(fallback[Math.floor(Math.random() * fallback.length)]);
+            } else {
+                results.push(rarityPool[Math.floor(Math.random() * rarityPool.length)]);
+            }
+        }
+
+        // Add to inventory
+        results.forEach(item => {
+            let collection;
+            if (currentBanner === 'characters') collection = state.ownedCharacters;
+            else if (currentBanner === 'weapons') collection = state.ownedWeapons;
+            else collection = state.ownedAbilities;
+
+            if (collection.includes(item.id)) {
+                state.dupes[item.id] = (state.dupes[item.id] || 0) + 1;
+            } else {
+                collection.push(item.id);
+            }
+        });
+
+        // Show results
+        showGachaResults(results);
+        updateGachaUI();
+        saveGame();
+    }
+
+    function showGachaResults(items) {
+        const container = document.getElementById('result-cards');
+        container.innerHTML = '';
+        items.forEach((item, idx) => {
+            const card = document.createElement('div');
+            card.className = `result-card ${item.rarity}`;
+            card.style.animationDelay = `${idx * 0.1}s`;
+            const isDupe = (currentBanner === 'characters' ? state.ownedCharacters : currentBanner === 'weapons' ? state.ownedWeapons : state.ownedAbilities).filter(id => id === item.id).length > 0 && (state.dupes[item.id] || 0) > 0;
+            card.innerHTML = `
+                <div class="item-icon">${item.icon}</div>
+                <div class="item-name">${item.name}</div>
+                <div class="ii-stars" style="color:#ffaa00">${starsText(getStars(item.id))}</div>
+                <div class="item-type">${item.rarity.toUpperCase()}</div>
+                ${isDupe ? '<div class="dupe-tag">★ ДУБЛИКАТ</div>' : '<div class="dupe-tag" style="color:#00ff66">НОВИНКА!</div>'}
+            `;
+            container.appendChild(card);
+        });
+        document.getElementById('gacha-result').classList.add('active');
+    }
+
+    // Banner tabs
+    document.querySelectorAll('.banner-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.banner-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            currentBanner = tab.dataset.banner;
+            document.getElementById('gacha-result').classList.remove('active');
+        });
+    });
+
+    document.getElementById('pull1-btn').addEventListener('click', () => doPull(1));
+    document.getElementById('pull10-btn').addEventListener('click', () => doPull(10));
+    document.getElementById('close-gacha').addEventListener('click', toggleGacha);
+    document.getElementById('gacha-btn').addEventListener('click', toggleGacha);
+
+    // ===================== INVENTORY =====================
+    function renderInventory() {
+        renderInvSection('inv-characters', state.ownedCharacters, CHARACTERS, 'char');
+        renderInvSection('inv-weapons', state.ownedWeapons, WEAPONS, 'weapon');
+        renderInvSection('inv-abilities', state.ownedAbilities, ABILITIES_POOL, 'ability');
+    }
+
+    function renderInvSection(containerId, owned, allItems, type) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+        owned.forEach(id => {
+            const item = allItems.find(it => it.id === id);
+            if (!item) return;
+            const isEquipped = (type === 'char' && state.equippedChar === id) ||
+                               (type === 'weapon' && state.equippedWeapon === id) ||
+                               (type === 'ability' && state.equippedAbility === id);
+            const div = document.createElement('div');
+            div.className = `inv-item ${item.rarity} ${isEquipped ? 'equipped' : ''}`;
+            div.style.borderColor = item.color;
+            div.style.background = item.color + '15';
+            div.innerHTML = `
+                <div class="ii-icon">${item.icon}</div>
+                <div class="ii-name">${item.name}</div>
+                <div class="ii-stars">${starsText(getStars(id))}</div>
+                ${isEquipped ? '<div style="color:#00ffcc;font-size:10px;">✅</div>' : ''}
+            `;
+            div.addEventListener('click', () => {
+                if (type === 'char') state.equippedChar = id;
+                else if (type === 'weapon') state.equippedWeapon = id;
+                else state.equippedAbility = state.equippedAbility === id ? null : id;
+                // Rebuild player
+                const oldHpPct = state.player.hp / state.player.maxHp;
+                state.player = createPlayer();
+                state.player.hp = Math.floor(state.player.maxHp * oldHpPct);
+                document.getElementById('char-name').textContent = getCharData(state.equippedChar).name;
+                renderInventory();
+                saveGame();
+            });
+            container.appendChild(div);
+        });
+        if (owned.length === 0) {
+            container.innerHTML = '<div style="color:#555;font-size:13px;">Пусто — крутите гачу!</div>';
+        }
+    }
+
+    document.getElementById('inventory-btn').addEventListener('click', toggleInventory);
+    document.getElementById('close-inv').addEventListener('click', toggleInventory);
+
+    // ===================== SAVE/LOAD =====================
+    function saveGame() {
+        const save = {
+            crystals: state.crystals,
+            ownedCharacters: state.ownedCharacters,
+            ownedWeapons: state.ownedWeapons,
+            ownedAbilities: state.ownedAbilities,
+            dupes: state.dupes,
+            equippedChar: state.equippedChar,
+            equippedWeapon: state.equippedWeapon,
+            equippedAbility: state.equippedAbility,
+            pity: state.pity,
+        };
+        localStorage.setItem('neon_gacha_arena_save', JSON.stringify(save));
+    }
+
+    function loadGame() {
+        const raw = localStorage.getItem('neon_gacha_arena_save');
+        if (!raw) return;
+        try {
+            const save = JSON.parse(raw);
+            state.crystals = save.crystals || 100;
+            state.ownedCharacters = save.ownedCharacters || ['blade'];
+            state.ownedWeapons = save.ownedWeapons || ['iron_sword'];
+            state.ownedAbilities = save.ownedAbilities || [];
+            state.dupes = save.dupes || {};
+            state.equippedChar = save.equippedChar || 'blade';
+            state.equippedWeapon = save.equippedWeapon || 'iron_sword';
+            state.equippedAbility = save.equippedAbility || null;
+            state.pity = save.pity || { epic: 0, legendary: 0 };
+        } catch (e) {}
+    }
+
+    // ===================== START / RESTART =====================
+    function startGame() {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('death-screen').classList.remove('active');
+        document.getElementById('gacha-btn').style.display = '';
+        document.getElementById('inventory-btn').style.display = '';
+
+        state.running = true;
+        state.paused = false;
+        state.wave = 0;
+        state.kills = 0;
+        state.totalCrystals = 0;
+        state.enemies = [];
+        state.projectiles = [];
+        state.particles = [];
+        state.pickups = [];
+        state.damageNumbers = [];
+        state.attackCD = 0;
+        state.qCD = 0;
+        state.eCD = 0;
+        state.dashCD = 0;
+        state.dashTimer = 0;
+        state.shieldActive = false;
+        state.shieldCooldownTimer = 0;
+
+        state.player = createPlayer();
+        document.getElementById('char-name').textContent = getCharData(state.equippedChar).name;
+        document.getElementById('crystals-display').textContent = `💎 ${state.crystals}`;
+        document.getElementById('kills-display').textContent = `☠ 0`;
+
+        startWave(1);
+        lastTime = performance.now();
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('retry-btn').addEventListener('click', () => {
+        saveGame();
+        startGame();
+    });
+
+    // ===================== INIT =====================
+    loadGame();
+    document.getElementById('crystals-display').textContent = `💎 ${state.crystals}`;
+    requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
